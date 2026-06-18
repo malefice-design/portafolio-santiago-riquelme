@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Santiago Riquelme — Stop Motion Studio</title>
+  <style>
+    /* ── Variables ───────────────────────────────────────────── */
+    :root {
+      --bg:        #0D0C0B;
+      --bg-alt:    #161514;
+      --bg-card:   #141312;
+      --accent:    #A8302B;
+      --text:      #F0EBE1;
+      --text-mid:  #C9C2B6;
+      --text-low:  #A39C92;
+      --text-dim:  #8A847C;
+      --text-faint:#6B6560;
+      --strip-a:   #1E1A15;
+      --strip-b:   #0B0A09;
+      --border:    rgba(240,235,225,0.09);
+      --border-accent: rgba(168,48,43,0.4);
+    }
+
+    /* ── Reset ───────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; scroll-padding-top: 84px; overflow-x: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+    }
+    ::selection { background: var(--accent); color: var(--bg); }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+    img { display: block; max-width: 100%; }
+
+    /* ── Animations ──────────────────────────────────────────── */
+    @keyframes rise    { from { opacity:0; transform:translateY(34px); } to { opacity:1; transform:none; } }
+    @keyframes fadeUp  { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+    @keyframes softin  { from { opacity:0; } to { opacity:1; } }
+    @keyframes heroPan { 0% { transform:translate3d(-1.8%,0,0) scale(1.1); } 100% { transform:translate3d(1.8%,-1.2%,0) scale(1.1); } }
+    @keyframes loopDot { 0%,100% { opacity:1; } 50% { opacity:.2; } }
+
+    /* ── Reveal on scroll ────────────────────────────────────── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.9s cubic-bezier(.2,.7,.2,1), transform 0.9s cubic-bezier(.2,.7,.2,1);
+    }
+    .reveal.visible { opacity: 1; transform: none; }
+
+    /* ── Film strip separator ────────────────────────────────── */
+    .strip {
+      height: 20px;
+      background: repeating-linear-gradient(90deg, var(--strip-a) 0 17px, var(--strip-b) 17px 24px);
+      border-top: 1px solid rgba(168,48,43,0.14);
+      border-bottom: 1px solid rgba(168,48,43,0.14);
+    }
+    .strip--thick {
+      height: 26px;
+      border-top-color: rgba(168,48,43,0.18);
+      border-bottom-color: rgba(168,48,43,0.18);
+    }
+
+    /* ── Fixed overlays (grain + vignette) ───────────────────── */
+    .grain {
+      position: fixed; inset: 0; z-index: 80;
+      pointer-events: none; opacity: 0.06; mix-blend-mode: soft-light;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    .vignette {
+      position: fixed; inset: 0; z-index: 79;
+      pointer-events: none;
+      background: radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgba(0,0,0,0.55) 100%);
+    }
+
+    /* ── Header ──────────────────────────────────────────────── */
+    .header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 90;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 44px;
+      backdrop-filter: blur(8px);
+      background: linear-gradient(to bottom, rgba(13,12,11,0.78), rgba(13,12,11,0));
+    }
+    .header-brand {
+      display: flex; align-items: center; gap: 14px;
+    }
+    .header-brand img { height: 38px; width: auto; }
+    .header-brand span {
+      font-weight: 700; font-size: 14px;
+      letter-spacing: 0.34em; text-transform: uppercase;
+      color: var(--text);
+    }
+    .header-nav { display: flex; align-items: center; gap: 26px; }
+    .header-nav a {
+      font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--text-dim); transition: color 0.2s;
+    }
+    .header-nav a:hover { color: var(--text); }
+    .header-nav a.accent {
+      color: var(--accent);
+      border-bottom: 1px solid var(--border-accent);
+      padding-bottom: 2px;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .header-nav a.accent:hover { color: var(--text); border-color: var(--text); }
+
+    /* ── Hero ────────────────────────────────────────────────── */
+    .hero {
+      position: relative; min-height: 100vh;
+      display: flex; align-items: center;
+      overflow: hidden; background: var(--bg);
+    }
+    .hero-inner {
+      position: relative; z-index: 2; width: 100%; max-width: 1240px;
+      margin: 0 auto; padding: 104px 44px 44px;
+      display: flex; align-items: center; justify-content: space-between; gap: 56px;
+    }
+    .hero-text { flex: 1 1 auto; min-width: 0; }
+    .hero-label {
+      font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 28px;
+      animation: rise 0.9s ease both;
+    }
+    .hero-title {
+      font-weight: 700; line-height: 0.86;
+      letter-spacing: -0.02em; text-transform: uppercase;
+      font-size: clamp(54px, 9vw, 150px); color: var(--text);
+      animation: rise 1.05s ease both 0.08s;
+    }
+    .hero-desc {
+      max-width: 520px; margin: 30px 0 38px;
+      font-weight: 300; font-size: clamp(17px, 1.5vw, 21px);
+      line-height: 1.55; color: var(--text-mid);
+      animation: rise 1.1s ease both 0.18s;
+    }
+    .hero-cta {
+      display: inline-flex; align-items: center; gap: 12px;
+      font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--text); animation: rise 1.15s ease both 0.26s;
+      transition: gap 0.3s;
+    }
+    .hero-cta:hover { gap: 18px; }
+    .hero-cta span:first-child { border-bottom: 1px solid var(--accent); padding-bottom: 4px; }
+    .hero-cta .arrow { color: var(--accent); font-size: 15px; }
+    .hero-mark {
+      flex: none; height: 82vh; max-height: 820px;
+      width: auto; object-fit: contain;
+      animation: rise 1.3s ease both 0.3s;
+    }
+    @media (max-width: 880px) { .hero-mark { display: none; } }
+
+    /* ── Section common ──────────────────────────────────────── */
+    .section { max-width: 1180px; margin: 0 auto; padding: 108px 44px 100px; }
+    .section-head {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 24px; margin-bottom: 34px; flex-wrap: wrap;
+    }
+    .section-title {
+      font-weight: 700; font-size: clamp(32px, 4.4vw, 58px);
+      letter-spacing: -0.01em; text-transform: uppercase; color: var(--text);
+    }
+    .section-meta {
+      font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--text-faint); text-align: right; line-height: 1.9;
+    }
+
+    /* ── Showreel ────────────────────────────────────────────── */
+    .showreel-thumb {
+      position: relative; aspect-ratio: 16/9; cursor: pointer;
+      overflow: hidden; border: 1px solid var(--border);
+      background: linear-gradient(rgba(13,12,11,0.42), rgba(13,12,11,0.58)),
+                  url('https://img.youtube.com/vi/wph1llQgtCo/maxresdefault.jpg') center/cover, #161514;
+      transition: border-color 0.25s;
+    }
+    .showreel-thumb:hover { border-color: rgba(168,48,43,0.5); }
+    .showreel-play {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 22px;
+    }
+    .play-circle {
+      width: 84px; height: 84px; border: 1px solid rgba(240,235,225,0.5);
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      color: var(--text);
+    }
+    .play-circle span { font-size: 22px; margin-left: 5px; }
+    .play-label {
+      font-size: 11px; letter-spacing: 0.26em; text-transform: uppercase;
+      color: rgba(240,235,225,0.7);
+    }
+
+    /* ── Projects grid ───────────────────────────────────────── */
+    .projects-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+      gap: 20px;
+    }
+    .project-card {
+      position: relative; overflow: hidden; cursor: pointer;
+      aspect-ratio: 16/9; border: 1px solid var(--border);
+      background: #161514; transition: border-color 0.25s;
+    }
+    .project-card:hover { border-color: rgba(168,48,43,0.6); }
+    .project-card img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; filter: grayscale(0.15);
+    }
+    .project-info {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      padding: 24px;
+      background: linear-gradient(to top, rgba(13,12,11,0.95) 8%, rgba(13,12,11,0.2) 70%, rgba(13,12,11,0) 100%);
+    }
+    .project-num-cat {
+      font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 8px;
+    }
+    .project-title {
+      font-weight: 700; font-size: clamp(22px, 2.2vw, 30px);
+      letter-spacing: -0.01em; line-height: 0.98;
+      color: var(--text); margin-bottom: 6px;
+    }
+    .project-tech {
+      font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--text-low);
+    }
+    .project-hover {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: flex-start;
+      justify-content: center; gap: 18px; padding: 34px;
+      background: rgba(11,10,9,0.9);
+      opacity: 0; transition: opacity 0.35s ease;
+    }
+    .project-card:hover .project-hover { opacity: 1; }
+    .project-hover p {
+      font-weight: 300; font-size: clamp(16px, 1.5vw, 19px);
+      line-height: 1.5; color: var(--text);
+    }
+    .project-hover .cta-link {
+      font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    /* ── About ───────────────────────────────────────────────── */
+    .about-wrap {
+      background: var(--bg-alt);
+    }
+    .about-inner {
+      max-width: 1180px; margin: 0 auto;
+      padding: 108px 44px 104px;
+      display: grid; grid-template-columns: 1.1fr 0.9fr;
+      gap: 64px; align-items: center;
+    }
+    .about-quote {
+      font-weight: 300; font-size: clamp(24px, 2.6vw, 38px);
+      line-height: 1.32; color: var(--text); margin-bottom: 26px;
+    }
+    .about-body {
+      font-weight: 300; font-size: 16px; line-height: 1.75;
+      color: var(--text-low); max-width: 48ch; margin-bottom: 34px;
+    }
+    .skills-list { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+    .skill-tag {
+      font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--text-faint); border: 1px solid var(--border);
+      padding: 6px 11px;
+    }
+    .bio-photo {
+      position: relative; aspect-ratio: 4/5; overflow: hidden;
+      border: 1px solid var(--border); background: var(--bg);
+    }
+    .bio-photo img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; transition: opacity 1s ease;
+    }
+    .bio-photo-gradient {
+      position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(to top, rgba(13,12,11,0.55), rgba(13,12,11,0) 42%);
+    }
+    .bio-btn {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 40px; height: 40px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(13,12,11,0.5); border: 1px solid rgba(240,235,225,0.18);
+      color: var(--text); font-size: 18px;
+      backdrop-filter: blur(3px);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .bio-btn:hover { background: rgba(168,48,43,0.85); border-color: var(--accent); }
+    .bio-btn--prev { left: 14px; }
+    .bio-btn--next { right: 14px; }
+    .bio-dots {
+      position: absolute; left: 0; right: 0; bottom: 18px;
+      display: flex; align-items: center; justify-content: center; gap: 9px;
+    }
+    .bio-dot {
+      width: 8px; height: 8px; border-radius: 50%; padding: 0;
+      background: transparent; border: 1px solid rgba(240,235,225,0.5);
+      transition: all 0.3s ease;
+    }
+    .bio-dot.active { background: var(--accent); border-color: var(--accent); }
+    @media (max-width: 800px) {
+      .about-inner { grid-template-columns: 1fr; }
+    }
+
+    /* ── Credits ─────────────────────────────────────────────── */
+    .credits-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }
+    .credits-label {
+      font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 26px;
+    }
+    .client-list { display: flex; flex-wrap: wrap; gap: 18px 30px; }
+    .client-name {
+      font-weight: 400; font-size: 21px; letter-spacing: 0.04em;
+      color: var(--text-dim);
+    }
+    .recognition-list { display: flex; flex-direction: column; gap: 14px; }
+    .recognition {
+      font-size: 12px; letter-spacing: 0.08em; color: var(--text-low);
+      line-height: 1.5;
+      border-left: 1px solid var(--border-accent); padding-left: 14px;
+    }
+    @media (max-width: 640px) {
+      .credits-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Contact ─────────────────────────────────────────────── */
+    .contact-section { text-align: center; }
+    .contact-avail {
+      font-size: 11px; letter-spacing: 0.26em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 30px;
+    }
+    .contact-heading {
+      font-weight: 700; font-size: clamp(40px, 7vw, 104px);
+      letter-spacing: -0.03em; line-height: 0.92;
+      color: var(--text); margin-bottom: 12px;
+    }
+    .contact-email {
+      display: inline-block; margin: 18px 0 44px;
+      font-style: italic; font-size: clamp(22px, 3vw, 38px);
+      color: var(--accent);
+      border-bottom: 1px solid var(--border-accent); padding-bottom: 6px;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .contact-email:hover { color: var(--text); border-color: var(--text); }
+    .social-links { display: flex; align-items: center; justify-content: center; gap: 30px; flex-wrap: wrap; }
+    .social-links a {
+      font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--text-dim); transition: color 0.2s;
+    }
+    .social-links a:hover { color: var(--text); }
+    .social-links .divider { color: #3A352F; }
+
+    /* ── Footer ──────────────────────────────────────────────── */
+    footer {
+      text-align: center; padding: 28px;
+      font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+      color: #4A453F;
+    }
+
+    /* ── Modals ──────────────────────────────────────────────── */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(8,7,6,0.94); backdrop-filter: blur(10px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 5vw; animation: softin 0.3s ease both;
+    }
+    .modal-backdrop--top { align-items: flex-start; padding: 6vh 5vw; overflow-y: auto; }
+    .modal-close-global {
+      position: absolute; top: 26px; right: 32px;
+      background: transparent; border: 1px solid rgba(240,235,225,0.2);
+      color: var(--text); width: 42px; height: 42px; font-size: 18px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .modal-close-global:hover { background: rgba(168,48,43,0.3); border-color: var(--accent); }
+
+    /* Showreel modal */
+    .showreel-modal-box {
+      width: 100%; max-width: 1100px; aspect-ratio: 16/9;
+      border: 1px solid rgba(168,48,43,0.3); background: #000;
+      overflow: hidden; animation: fadeUp 0.4s ease both;
+    }
+    .showreel-modal-box iframe { width: 100%; height: 100%; border: 0; }
+
+    /* Project modal */
+    .project-modal-box {
+      width: 100%; max-width: 920px;
+      background: var(--bg-card); border: 1px solid rgba(168,48,43,0.22);
+      animation: fadeUp 0.4s ease both;
+    }
+    .project-modal-img {
+      position: relative; aspect-ratio: 16/9; background: var(--bg);
+    }
+    .project-modal-img img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    .project-modal-close {
+      position: absolute; top: 18px; right: 18px;
+      background: rgba(13,12,11,0.7); border: 1px solid rgba(240,235,225,0.25);
+      color: var(--text); width: 40px; height: 40px; font-size: 17px;
+      transition: background 0.2s;
+    }
+    .project-modal-close:hover { background: rgba(168,48,43,0.8); }
+    .project-modal-body { padding: 48px; }
+    .project-modal-cat {
+      font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 16px;
+    }
+    .project-modal-title {
+      font-weight: 700; font-size: clamp(38px, 5vw, 64px);
+      letter-spacing: -0.02em; line-height: 0.94;
+      color: var(--text); margin-bottom: 22px;
+    }
+    .project-modal-desc {
+      max-width: 60ch; font-weight: 300; font-size: 17px;
+      line-height: 1.7; color: var(--text-mid); margin-bottom: 36px;
+    }
+    .project-modal-credits {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 18px 36px; padding-top: 26px;
+      border-top: 1px solid var(--border);
+    }
+    .credit-role {
+      font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--text-faint); margin-bottom: 6px;
+    }
+    .credit-name { font-size: 14px; color: var(--text); }
+
+    /* hidden util */
+    .hidden { display: none !important; }
+
+    /* ── Responsive ──────────────────────────────────────────── */
+
+    /* Tablet */
+    @media (max-width: 900px) {
+      .header { padding: 16px 24px; }
+      .section { padding: 72px 24px 68px; }
+      .hero-inner { padding: 88px 24px 36px; gap: 32px; }
+      .about-inner { padding: 72px 24px 68px; gap: 40px; }
+      .projects-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    }
+
+    /* Mobile */
+    @media (max-width: 600px) {
+      /* Header */
+      .header { padding: 14px 18px; }
+      .header-brand span { display: none; }
+      .header-nav { gap: 16px; }
+      .header-nav a { font-size: 10px; letter-spacing: 0.12em; }
+
+      /* Hero */
+      .hero-inner { padding: 80px 18px 32px; flex-direction: column; gap: 0; }
+      .hero-title { font-size: clamp(44px, 14vw, 80px); }
+      .hero-desc { font-size: 16px; margin: 20px 0 28px; }
+      .hero-label { margin-bottom: 20px; }
+
+      /* Sections */
+      .section { padding: 56px 18px 52px; }
+      .section-head { flex-direction: column; align-items: flex-start; gap: 10px; margin-bottom: 24px; }
+      .section-meta { text-align: left; }
+
+      /* Projects */
+      .projects-grid { grid-template-columns: 1fr; gap: 14px; }
+      .project-title { font-size: clamp(20px, 5vw, 26px); }
+
+      /* About */
+      .about-inner { padding: 56px 18px 52px; grid-template-columns: 1fr; gap: 36px; }
+      .about-quote { font-size: clamp(20px, 5vw, 28px); }
+      .bio-photo { aspect-ratio: 3/2; }
+
+      /* Credits */
+      .credits-grid { gap: 36px; }
+      .client-name { font-size: 16px; }
+
+      /* Contact */
+      .contact-heading { font-size: clamp(36px, 12vw, 72px); }
+      .contact-email { font-size: clamp(18px, 5.5vw, 28px); }
+
+      /* Modals */
+      .modal-backdrop { padding: 3vw; }
+      .modal-backdrop--top { padding: 3vh 3vw; }
+      .modal-close-global { top: 14px; right: 14px; width: 36px; height: 36px; font-size: 16px; }
+      .project-modal-body { padding: 24px 18px; }
+      .project-modal-title { font-size: clamp(28px, 8vw, 44px); }
+      .project-modal-desc { font-size: 15px; }
+      .project-modal-credits { grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+    }
+
+    /* Very small screens */
+    @media (max-width: 380px) {
+      .header-brand span { display: none; }
+      .hero-title { font-size: 38px; }
+      .project-modal-credits { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fixed overlays -->
+  <div class="grain" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- ── Header ──────────────────────────────────────────────── -->
+  <header class="header">
+    <a href="#top" class="header-brand">
+      <img src="uploads/logo-sr.png" alt="SR">
+      <span>Santiago&nbsp;Riquelme</span>
+    </a>
+    <nav class="header-nav">
+      <a href="#obra">Proyectos</a>
+      <a href="#contacto" class="accent">Contacto</a>
+    </nav>
+  </header>
+
+  <!-- ── Hero ────────────────────────────────────────────────── -->
+  <section id="top" class="hero">
+    <div class="hero-inner">
+      <div class="hero-text">
+        <div class="hero-label">Realizador Stop Motion · Director audiovisual</div>
+        <h1 class="hero-title">Santiago<br>Riquelme</h1>
+        <p class="hero-desc">Animación cuadro a cuadro. Dirección con memoria. De documentales y ensayo filosófico a series infantiles y campañas comerciales — lo material como lenguaje.</p>
+        <a href="#obra" class="hero-cta">
+          <span>Ver obra</span>
+          <span class="arrow">↓</span>
+        </a>
+      </div>
+      <img class="hero-mark" src="uploads/logo-sr.png" alt="Monograma SR">
+    </div>
+  </section>
+
+  <div class="strip" aria-hidden="true"></div>
+
+  <!-- ── Showreel ─────────────────────────────────────────────── -->
+  <section id="showreel">
+    <div class="section">
+      <div class="section-head reveal">
+        <h2 class="section-title">Showreel</h2>
+        <div class="section-meta">2021 — 2025 · 02:18<br>Stop Motion · Pixilación · Técnica mixta</div>
+      </div>
+      <div class="showreel-thumb reveal" id="showreel-trigger" role="button" tabindex="0" aria-label="Reproducir showreel">
+        <div class="showreel-play">
+          <div class="play-circle"><span>▶</span></div>
+          <span class="play-label">[ reproducir showreel ]</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="strip" aria-hidden="true"></div>
+
+  <!-- ── Proyectos ─────────────────────────────────────────────── -->
+  <section id="obra">
+    <div class="section">
+      <div class="reveal" style="margin-bottom:40px;">
+        <h2 class="section-title">Proyectos</h2>
+      </div>
+      <div class="projects-grid" id="projects-grid"></div>
+    </div>
+  </section>
+
+  <div class="strip" aria-hidden="true"></div>
+
+  <!-- ── Sobre el trabajo ──────────────────────────────────────── -->
+  <section id="estudio" class="about-wrap">
+    <div class="about-inner">
+      <div class="reveal">
+        <p class="about-quote">Santiago Riquelme trabaja desde la materia. Puppets, maquetas, luz y tiempo: cuadro a cuadro, en sets reales.</p>
+        <p class="about-body">Ha dirigido desde documentales de memoria histórica hasta campañas comerciales, pasando por series infantiles y ensayo filosófico audiovisual. Lo que cambia es el encargo. Lo que no cambia es la artesanía.</p>
+        <div class="skills-list">
+          <!-- Skills: editar aquí -->
+          <span class="skill-tag">Stop Motion</span>
+          <span class="skill-tag">Fabricación de Puppets</span>
+          <span class="skill-tag">Pixilación</span>
+          <span class="skill-tag">Animación 2D</span>
+          <span class="skill-tag">Compositing</span>
+          <span class="skill-tag">Dirección de Arte</span>
+          <span class="skill-tag">Dirección de Animación</span>
+          <span class="skill-tag">Postproducción</span>
+        </div>
+      </div>
+      <div class="bio-photo reveal" id="bio-photo">
+        <!-- Bio images: editar aquí -->
+        <img src="uploads/bio-1.png" alt="Santiago Riquelme en set" class="bio-img" data-index="0">
+        <img src="uploads/bio-2.png" alt="Santiago Riquelme en set" class="bio-img" data-index="1" style="opacity:0">
+        <img src="uploads/bio-3.png" alt="Santiago Riquelme en set" class="bio-img" data-index="2" style="opacity:0">
+        <div class="bio-photo-gradient"></div>
+        <button class="bio-btn bio-btn--prev" id="bio-prev" aria-label="Anterior">‹</button>
+        <button class="bio-btn bio-btn--next" id="bio-next" aria-label="Siguiente">›</button>
+        <div class="bio-dots" id="bio-dots">
+          <button class="bio-dot active" data-index="0" aria-label="Foto 1"></button>
+          <button class="bio-dot" data-index="1" aria-label="Foto 2"></button>
+          <button class="bio-dot" data-index="2" aria-label="Foto 3"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="strip" aria-hidden="true"></div>
+
+  <!-- ── Créditos ──────────────────────────────────────────────── -->
+  <section>
+    <div class="section">
+      <div class="credits-grid reveal">
+        <div>
+          <div class="credits-label">Estudios &amp; colaboraciones</div>
+          <div class="client-list">
+            <!-- Clientes: editar aquí -->
+            <span class="client-name">La Mazmorra Studio</span>
+            <span class="client-name">Estudio Cielo</span>
+            <span class="client-name">ELEFAN</span>
+            <span class="client-name">Aguas Buenas Films</span>
+            <span class="client-name">Pliegue</span>
+            <span class="client-name">Punkrobot</span>
+          </div>
+        </div>
+        <div>
+          <div class="credits-label">Reconocimientos</div>
+          <div class="recognition-list">
+            <!-- Reconocimientos: editar aquí -->
+            <div class="recognition">Mejor Cortometraje Documental — El Ojo Iluso 2026 · Venezuela</div>
+            <div class="recognition">Festival de Cine de Lebu — BíoBío Conecta</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="strip" aria-hidden="true"></div>
+
+  <!-- ── Contacto ──────────────────────────────────────────────── -->
+  <section id="contacto">
+    <div class="section contact-section">
+      <div class="reveal">
+        <div class="contact-avail">Disponible para dirección y animación</div>
+        <h2 class="contact-heading">Hablemos.</h2>
+        <!-- Email: editar aquí -->
+        <a href="mailto:stgo.rm@gmail.com" class="contact-email">stgo.rm@gmail.com</a>
+        <div class="social-links">
+          <!-- Redes: editar href aquí -->
+          <a href="#">Vimeo</a>
+          <span class="divider">/</span>
+          <a href="#">Instagram</a>
+          <span class="divider">/</span>
+          <a href="#">LinkedIn</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="strip strip--thick" aria-hidden="true"></div>
+  <footer>© 2026 Santiago Riquelme — Stop Motion Studio</footer>
+
+  <!-- ── Modal: Showreel ───────────────────────────────────────── -->
+  <div id="modal-showreel" class="modal-backdrop hidden" role="dialog" aria-label="Showreel">
+    <button class="modal-close-global" id="close-showreel" aria-label="Cerrar">✕</button>
+    <div class="showreel-modal-box">
+      <iframe id="showreel-iframe" src="" title="Showreel — Santiago Riquelme"
+        allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+    </div>
+  </div>
+
+  <!-- ── Modal: Proyecto ───────────────────────────────────────── -->
+  <div id="modal-project" class="modal-backdrop modal-backdrop--top hidden" role="dialog" aria-label="Detalle de proyecto">
+    <div class="project-modal-box" id="project-modal-box">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+
+  <script>
+    /* ─────────────────────────────────────────────────────────────
+       DATA — Editar proyectos aquí
+    ───────────────────────────────────────────────────────────── */
+    const PROJECTS = [
+      {
+        title: 'Golem',
+        category: 'Cortometraje',
+        technique: 'Stop Motion · Horror Sci-Fi',
+        role: 'Dirección',
+        img: 'uploads/golem.png',
+        desc: 'Cortometraje de horror sci-fi en stop motion: una criatura de arcilla habita una ciudad gótica en ruinas.',
+        credits: [
+          { role: 'Dirección',        name: 'Santiago Riquelme' },
+          { role: 'Producción',       name: 'La Mazmorra Studio' },
+          { role: 'Dir. de Fotografía', name: 'Fernanda Montiliengo' },
+          { role: 'Dir. de Arte',     name: 'Josefa Claude' },
+        ],
+      },
+      {
+        title: 'Casa FECH',
+        category: 'Documental',
+        technique: 'Animación · Memoria',
+        role: 'Dirección y realización',
+        img: 'uploads/casa-fech.png',
+        desc: 'Documental animado para la campaña de declaratoria del edificio como Sitio de Memoria de la FECH.',
+        credits: [
+          { role: 'Dirección',                   name: 'Santiago Riquelme' },
+          { role: 'Producción y coordinación',    name: 'Leonardo Cisternas' },
+          { role: 'Música original',              name: 'Francisco Rojas' },
+          { role: 'Cliente',                      name: 'Archivo FECH / Vicerrectoría U. de Chile' },
+        ],
+      },
+      {
+        title: 'Cencosud',
+        category: 'Comercial',
+        technique: 'Stop Motion · Live Action',
+        role: 'Producción & Dir. de Animación',
+        img: 'uploads/cencosud.png',
+        desc: 'Pieza en stop motion y live action que celebra el aniversario de la fusión Scotiabank / Cencosud.',
+        credits: [
+          { role: 'Dirección',         name: 'Dangelo Quelopana' },
+          { role: 'Producción',        name: 'Santiago Riquelme' },
+          { role: 'Dir. de Animación', name: 'Santiago Riquelme' },
+          { role: 'Animación',         name: 'Matías Delgado' },
+          { role: 'Cliente',           name: 'CENCOSUD' },
+          { role: 'Agencia',           name: 'ELEFAN' },
+        ],
+      },
+      {
+        title: 'Vamos Corazón',
+        category: 'Videoclip',
+        technique: 'Motion Graphics · Lyric',
+        role: 'Dirección & Animación',
+        img: 'uploads/vamos-corazon.png',
+        desc: 'Lyric video en motion graphics para "Vamos Corazón" de El Árbol de Diego.',
+        credits: [
+          { role: 'Dirección & Animación', name: 'Santiago Riquelme' },
+          { role: 'Producción',            name: 'Diego Huberman' },
+          { role: 'Diseño',                name: 'Pepi Bunster' },
+          { role: 'Cliente',               name: 'El Árbol de Diego' },
+        ],
+      },
+      {
+        title: 'Ethereal',
+        category: 'Video musical',
+        technique: 'Animación Cut Out',
+        role: 'Dirección',
+        img: 'uploads/ethereal.jpg',
+        desc: 'Video musical en animación cut out para el tema "Ethereal" de la banda AJIMSA.',
+        credits: [
+          { role: 'Dirección',  name: 'Santiago Riquelme' },
+          { role: 'Diseño',     name: 'Camila Calzada' },
+          { role: 'Producción', name: 'La Mazmorra Studio' },
+          { role: 'Cliente',    name: 'AJIMSA' },
+        ],
+      },
+      {
+        title: 'Caudal de Resistencia',
+        category: 'Video musical',
+        technique: 'Técnica híbrida',
+        role: 'Dir. de Animación & Producción',
+        img: 'uploads/caudal.jpg',
+        desc: 'Video musical en técnica híbrida para Greenpeace, Modatima y colectivos socioambientales.',
+        credits: [
+          { role: 'Dirección',         name: 'Francisco Agüero' },
+          { role: 'Dir. de Animación', name: 'Santiago Riquelme' },
+          { role: 'Producción',        name: 'Santiago Riquelme' },
+          { role: 'Cliente',           name: 'GREENPEACE' },
+          { role: 'Agencia',           name: 'Aguas Buenas Films' },
+        ],
+      },
+      {
+        title: 'Regulariza',
+        category: 'Promocional',
+        technique: 'Stop Motion · Compositing',
+        role: 'Producción & Animación',
+        img: 'uploads/regulariza.png',
+        desc: 'Video promocional para la app de finanzas y regularización de deudas Regulariza.',
+        credits: [
+          { role: 'Dirección',              name: 'Francisco Agüero' },
+          { role: 'Producción',             name: 'Santiago Riquelme' },
+          { role: 'Dir. de Fotografía',     name: 'Pedro Olivari' },
+          { role: 'Animación y compositing',name: 'Santiago Riquelme' },
+          { role: 'Cliente',                name: 'Regulariza' },
+          { role: 'Agencia',                name: 'Aguas Buenas Film' },
+        ],
+      },
+      {
+        title: 'Sokobox',
+        category: 'Comercial',
+        technique: 'Stop Motion · Navidad',
+        role: 'Dirección',
+        img: 'uploads/sokobox.png',
+        desc: 'Campaña navideña en stop motion para el calendario de adviento de Sokobox.',
+        credits: [
+          { role: 'Dirección',   name: 'Santiago Riquelme' },
+          { role: 'Dir. de Arte',name: 'Valentina Corral' },
+          { role: 'Producción',  name: 'Tulio Turina' },
+          { role: 'Cliente',     name: 'Sokobox' },
+          { role: 'Agencia',     name: 'Estudio Cielo' },
+        ],
+      },
+    ];
+
+    /* ─────────────────────────────────────────────────────────────
+       Build projects grid
+    ───────────────────────────────────────────────────────────── */
+    const grid = document.getElementById('projects-grid');
+    PROJECTS.forEach((p, i) => {
+      const num = String(i + 1).padStart(2, '0');
+      const card = document.createElement('div');
+      card.className = 'project-card reveal';
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-label', `Ver proyecto ${p.title}`);
+      card.innerHTML = `
+        <img src="${p.img}" alt="${p.title}" loading="lazy">
+        <div class="project-info">
+          <div class="project-num-cat">${num} · ${p.category}</div>
+          <h3 class="project-title">${p.title}</h3>
+          <div class="project-tech">${p.technique} · ${p.role}</div>
+        </div>
+        <div class="project-hover" aria-hidden="true">
+          <p>${p.desc}</p>
+          <span class="cta-link">Ver proyecto →</span>
+        </div>
+      `;
+      card.addEventListener('click', () => openProject(i));
+      card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') openProject(i); });
+      grid.appendChild(card);
+    });
+
+    /* ─────────────────────────────────────────────────────────────
+       Project modal
+    ───────────────────────────────────────────────────────────── */
+    const modalProject  = document.getElementById('modal-project');
+    const modalProjectBox = document.getElementById('project-modal-box');
+
+    function openProject(i) {
+      const p = PROJECTS[i];
+      const num = String(i + 1).padStart(2, '0');
+      modalProjectBox.innerHTML = `
+        <div class="project-modal-img">
+          <img src="${p.img}" alt="${p.title}">
+          <button class="project-modal-close" id="close-project" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="project-modal-body">
+          <div class="project-modal-cat">${num} · ${p.category}</div>
+          <h3 class="project-modal-title">${p.title}</h3>
+          <p class="project-modal-desc">${p.desc}</p>
+          <div class="project-modal-credits">
+            ${p.credits.map(c => `
+              <div>
+                <div class="credit-role">${c.role}</div>
+                <div class="credit-name">${c.name}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('close-project').addEventListener('click', closeProject);
+      modalProject.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeProject() {
+      modalProject.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    modalProject.addEventListener('click', e => { if (e.target === modalProject) closeProject(); });
+
+    /* ─────────────────────────────────────────────────────────────
+       Showreel modal
+    ───────────────────────────────────────────────────────────── */
+    const SHOWREEL_URL = 'https://www.youtube.com/embed/wph1llQgtCo?autoplay=1&rel=0&modestbranding=1&playsinline=1';
+    const modalShowreel = document.getElementById('modal-showreel');
+    const showreelIframe = document.getElementById('showreel-iframe');
+
+    document.getElementById('showreel-trigger').addEventListener('click', openShowreel);
+    document.getElementById('showreel-trigger').addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') openShowreel();
+    });
+    document.getElementById('close-showreel').addEventListener('click', closeShowreel);
+    modalShowreel.addEventListener('click', e => { if (e.target === modalShowreel) closeShowreel(); });
+
+    function openShowreel() {
+      showreelIframe.src = SHOWREEL_URL;
+      modalShowreel.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeShowreel() {
+      showreelIframe.src = '';
+      modalShowreel.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    /* ─────────────────────────────────────────────────────────────
+       Escape key closes any modal
+    ───────────────────────────────────────────────────────────── */
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeProject();
+        closeShowreel();
+      }
+    });
+
+    /* ─────────────────────────────────────────────────────────────
+       Bio slideshow
+    ───────────────────────────────────────────────────────────── */
+    const bioImgs  = document.querySelectorAll('.bio-img');
+    const bioDots  = document.querySelectorAll('.bio-dot');
+    let bioIndex   = 0;
+    let bioTimer;
+
+    function setBio(n) {
+      bioImgs[bioIndex].style.opacity = '0';
+      bioDots[bioIndex].classList.remove('active');
+      bioIndex = (n + bioImgs.length) % bioImgs.length;
+      bioImgs[bioIndex].style.opacity = '1';
+      bioDots[bioIndex].classList.add('active');
+    }
+    function startBioTimer() {
+      clearInterval(bioTimer);
+      bioTimer = setInterval(() => setBio(bioIndex + 1), 5000);
+    }
+    function jumpBio(n) { setBio(n); startBioTimer(); }
+
+    document.getElementById('bio-prev').addEventListener('click', () => jumpBio(bioIndex - 1));
+    document.getElementById('bio-next').addEventListener('click', () => jumpBio(bioIndex + 1));
+    bioDots.forEach(dot => dot.addEventListener('click', () => jumpBio(+dot.dataset.index)));
+    startBioTimer();
+
+    /* ─────────────────────────────────────────────────────────────
+       Scroll reveal (IntersectionObserver)
+    ───────────────────────────────────────────────────────────── */
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(en => {
+          if (en.isIntersecting) {
+            en.target.classList.add('visible');
+            io.unobserve(en.target);
+          }
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -7% 0px' });
+      document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+    } else {
+      document.querySelectorAll('.reveal').forEach(el => el.classList.add('visible'));
+    }
+  </script>
+</body>
+</html>
